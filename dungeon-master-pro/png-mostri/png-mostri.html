@@ -1,0 +1,432 @@
+<title>PNG e Mostri</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@500;700&family=Alegreya+Sans:wght@400;500;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Layout: barra in alto (schede PNG/Mostri, ricerca, nuovo), a sinistra l'elenco, a destra la scheda o il blocco statistiche. Stessi token del tracker di combattimento. */
+:root{
+  --bg:#eef1f0; --surface:#ffffff; --sunk:#e2e7e5; --line:#c9d2cf;
+  --fg:#1b2422; --muted:#5a6964;
+  --accent:#1f6f66; --accent-fg:#ffffff; --accent-soft:#d3ebe7;
+  --blood:#b3322b; --blood-soft:#f6dcd9; --heal:#2f7d3a; --heal-soft:#dcefdc;
+  --temp:#2c5fa8; --temp-soft:#dbe6f6; --warn:#a86a10; --warn-soft:#f5e7cf;
+  --stat:#7a2a1e;
+  --font-display:"Alegreya SC", Georgia, serif;
+  --font-body:"Alegreya Sans", "Segoe UI", system-ui, sans-serif;
+  --font-num:"JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#121816; --surface:#1a2220; --sunk:#0e1311; --line:#2e3a37;
+  --fg:#e4ebe8; --muted:#93a39e;
+  --accent:#4fb3a5; --accent-fg:#0b1513; --accent-soft:#1d3b37;
+  --blood:#ef6a60; --blood-soft:#3d1f1c; --heal:#6cc278; --heal-soft:#1d3521;
+  --temp:#7fa8e6; --temp-soft:#1d2a3e; --warn:#e3a94b; --warn-soft:#3a2d17;
+  --stat:#e48a73;
+  color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#121816; --surface:#1a2220; --sunk:#0e1311; --line:#2e3a37;
+  --fg:#e4ebe8; --muted:#93a39e;
+  --accent:#4fb3a5; --accent-fg:#0b1513; --accent-soft:#1d3b37;
+  --blood:#ef6a60; --blood-soft:#3d1f1c; --heal:#6cc278; --heal-soft:#1d3521;
+  --temp:#7fa8e6; --temp-soft:#1d2a3e; --warn:#e3a94b; --warn-soft:#3a2d17;
+  --stat:#e48a73;
+  color-scheme:dark;}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:16px;line-height:1.45;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 32px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.num{font-family:var(--font-num);font-variant-numeric:tabular-nums}
+h1,h2,h3{font-family:var(--font-display);font-weight:700;margin:0;text-wrap:balance;letter-spacing:.01em}
+.label{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700}
+.hint{font-size:13px;color:var(--muted)}
+
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:12px;border-bottom:1px solid var(--line);
+  display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px}
+.bar h1{font-size:22px;margin-right:auto}
+.tabs{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.tabs button{border:0;background:var(--surface);padding:8px 16px;min-height:42px;font-weight:700}
+.tabs button[aria-selected="true"]{background:var(--accent);color:var(--accent-fg)}
+.tabs .count{font-family:var(--font-num);font-size:12px;opacity:.8;margin-left:6px}
+.search{flex:1 1 220px;max-width:340px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 14px;min-height:42px;font-weight:600}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.btn.small{min-height:34px;padding:4px 10px;font-size:14px}
+.btn.ghost{background:transparent}
+.btn.danger{color:var(--blood)}
+.group{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input[type=number],input[type=text],input[type=search],select,textarea{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:42px;width:100%}
+textarea{min-height:90px;resize:vertical;line-height:1.4}
+
+main{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:20px;margin-top:20px;align-items:start}
+@media (max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+section.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.panel-head h2{font-size:19px}
+.sample{font-size:13px;background:var(--warn-soft);color:var(--warn);padding:6px 10px;border-radius:8px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.filters select{width:auto;min-height:36px;padding:4px 8px;font-size:14px}
+
+ul.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border-radius:10px;border:1px solid var(--line);cursor:pointer;background:var(--surface)}
+.item:hover{border-color:var(--accent)}
+.item.sel{box-shadow:0 0 0 2px var(--accent) inset;background:var(--accent-soft)}
+.item .name{font-weight:700;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .meta{font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .right{text-align:right;font-size:13px}
+.empty{padding:28px 12px;text-align:center;color:var(--muted)}
+.pill{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:999px;white-space:nowrap;display:inline-block}
+.att-amichevole{background:var(--heal-soft);color:var(--heal)}
+.att-indifferente{background:var(--sunk);color:var(--muted)}
+.att-ostile{background:var(--blood-soft);color:var(--blood)}
+.st-morto{background:var(--blood-soft);color:var(--blood)}
+.st-scomparso{background:var(--warn-soft);color:var(--warn)}
+.vis{background:var(--temp-soft);color:var(--temp)}
+.gs{font-family:var(--font-num);font-weight:700;font-size:14px}
+
+/* scheda PNG */
+.npc-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.npc-head h2{font-size:26px}
+.facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:14px 0}
+.fact{background:var(--sunk);border-radius:8px;padding:8px 10px;min-width:0}
+.fact .v{font-weight:600;overflow-wrap:anywhere}
+.block{margin-top:14px}
+.block h3{font-size:15px;color:var(--muted);letter-spacing:.04em}
+.block p{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.secret{border:1px dashed var(--blood);border-radius:8px;padding:10px 12px;margin-top:14px}
+.secret h3{color:var(--blood);font-size:15px}
+.linkbtn{background:none;border:0;padding:0;color:var(--accent);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.quick{display:flex;gap:14px;flex-wrap:wrap;align-items:center;background:var(--sunk);border-radius:8px;padding:8px 12px;margin-top:6px}
+
+/* blocco statistiche */
+.sb{border-top:3px solid var(--stat);border-bottom:3px solid var(--stat);padding:12px 2px}
+.sb h2{font-size:28px;color:var(--stat)}
+.sb .sub{font-style:italic;color:var(--muted);margin-top:2px}
+.sb hr{border:0;border-top:1.5px solid var(--stat);margin:10px 0;opacity:.6}
+.sb .line{margin:2px 0}
+.sb .line b{color:var(--stat)}
+.abil{width:100%;border-collapse:collapse;margin:8px 0;font-size:15px}
+.abil th{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700;padding:2px 4px;text-align:center}
+.abil td{text-align:center;padding:4px;font-family:var(--font-num);font-variant-numeric:tabular-nums}
+.abil td.k{font-family:var(--font-display);font-weight:700;color:var(--stat);text-align:left}
+.abil tr:nth-child(odd) td{background:var(--sunk)}
+.abil-wrap{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:520px){.abil-wrap{grid-template-columns:1fr}}
+.sb h3{font-size:19px;color:var(--stat);border-bottom:1.5px solid var(--stat);margin-top:14px;padding-bottom:2px}
+.sb .entry{margin:6px 0}
+.sb .entry b{font-style:italic}
+.used{font-size:14px;margin-top:12px}
+
+/* editor */
+form.edit{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;align-items:end}
+form.edit label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;color:var(--muted);min-width:0}
+form.edit .s1{grid-column:span 1}.s2{grid-column:span 2}.s3{grid-column:span 3}.s4{grid-column:span 4}.s6{grid-column:1/-1}
+form.edit .sep{grid-column:1/-1;font-family:var(--font-display);font-size:17px;color:var(--fg);border-bottom:1px solid var(--line);padding-bottom:4px;margin-top:6px}
+form.edit .chk{flex-direction:row;align-items:center;gap:8px;color:var(--fg)}
+form.edit .chk input{width:20px;height:20px;accent-color:var(--accent)}
+.abed{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;grid-column:1/-1}
+.abed label{align-items:center;text-align:center}
+.abed .ts{flex-direction:row;gap:4px;font-size:12px;justify-content:center}
+@media (max-width:640px){form.edit{grid-template-columns:repeat(2,minmax(0,1fr))}form.edit .s2,form.edit .s3,form.edit .s4{grid-column:1/-1}.abed{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.formbar{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;position:sticky;bottom:calc(8px + env(safe-area-inset-bottom,0px));background:var(--surface);padding-top:8px}
+
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--fg);max-width:min(640px,calc(100vw - 32px));width:100%;padding:16px}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog textarea{min-height:220px;font-family:var(--font-num);font-size:12px}
+.toasts{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px;z-index:20;max-width:min(360px,calc(100vw - 32px))}
+.toast{background:var(--fg);color:var(--bg);padding:10px 14px;border-radius:10px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+footer{margin-top:28px;font-size:12px;color:var(--muted);max-width:80ch}
+</style>
+
+<div class="bar">
+  <h1>PNG e Mostri</h1>
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tabNpc" aria-selected="true">PNG<span class="count" id="cNpc"></span></button>
+    <button role="tab" id="tabMon" aria-selected="false">Mostri<span class="count" id="cMon"></span></button>
+  </div>
+  <input type="search" class="search" id="q" placeholder="Cerca per nome, luogo, fazione, tipo…" aria-label="Cerca">
+  <div class="group">
+    <button class="btn primary" id="newBtn">+ Nuovo PNG</button>
+    <button class="btn ghost" id="backupBtn">Backup</button>
+  </div>
+</div>
+
+<main>
+  <section class="panel">
+    <div id="sampleNote"></div>
+    <div class="filters" id="filters"></div>
+    <ul class="list" id="list"></ul>
+  </section>
+  <section class="panel" id="detail" aria-live="polite"></section>
+</main>
+
+<footer>I blocchi statistiche di esempio sono tradotti dal System Reference Document 5.2 (“SRD 5.2”) di Wizards of the Coast LLC, disponibile su dndbeyond.com/srd, rilasciato con licenza Creative Commons Attribuzione 4.0 Internazionale. Controlla i valori sul tuo manuale. I dati restano salvati in questo browser: usa Backup per conservarne una copia.</footer>
+
+<dialog id="dlg">
+  <div class="panel-head"><h2>Backup</h2><button class="btn small ghost" id="dlgClose">Chiudi</button></div>
+  <p class="hint">Copia il testo e salvalo in un file per conservare PNG e mostri. Per ripristinare, incolla un backup qui sotto o scegli il file, poi premi “Importa”. L'import sostituisce i dati attuali.</p>
+  <textarea id="dlgText" aria-label="Dati di backup"></textarea>
+  <div class="group" style="margin-top:10px">
+    <button class="btn" id="copyBtn">Copia</button>
+    <label class="btn" for="fileIn" style="display:inline-flex;align-items:center">Scegli file…</label>
+    <input type="file" id="fileIn" accept=".json,.txt,application/json" hidden>
+    <button class="btn primary" id="importBtn">Importa</button>
+  </div>
+</dialog>
+<div class="toasts" id="toasts"></div>
+
+<script>
+const KEY="dmpro-pngmostri-v1";
+const AB=[["for","FOR"],["des","DES"],["cos","COS"],["int","INT"],["sag","SAG"],["car","CAR"]];
+const CRS=["0","1/8","1/4","1/2",...Array.from({length:30},(_,i)=>String(i+1))];
+const XP={"0":10,"1/8":25,"1/4":50,"1/2":100,"1":200,"2":450,"3":700,"4":1100,"5":1800,"6":2300,"7":2900,"8":3900,"9":5000,"10":5900,"11":7200,"12":8400,"13":10000,"14":11500,"15":13000,"16":15000,"17":18000,"18":20000,"19":22000,"20":25000,"21":33000,"22":41000,"23":50000,"24":62000,"25":75000,"26":90000,"27":105000,"28":120000,"29":135000,"30":155000};
+const crNum=c=>{const [a,b]=String(c).split("/");return b?a/b:+a};
+const pb=c=>{const n=crNum(c);return n<5?2:n<9?3:n<13?4:n<17?5:n<21?6:n<25?7:n<29?8:9};
+const mod=s=>Math.floor((s-10)/2);
+const sg=n=>(n>=0?"+":"")+n;
+const ATT=["amichevole","indifferente","ostile"];
+const STATUS=["vivo","morto","scomparso","sconosciuto"];
+const SIZES=["Minuscola","Piccola","Media","Grande","Enorme","Mastodontica"];
+const uid=()=>Math.random().toString(36).slice(2,9);
+const esc=s=>String(s??"").replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));
+
+function sample(){
+  const gob={id:uid(),sample:true,name:"Guerriero goblin",size:"Piccola",type:"Folletto (goblinoide)",align:"caotico neutrale",ac:15,acNote:"armatura di cuoio, scudo",hp:10,hpF:"3d6",speed:"9 m",init:null,
+    ab:{for:8,des:15,cos:10,int:10,sag:8,car:8},saves:[],skills:"Furtività +6",vuln:"",res:"",imm:"",senses:"scurovisione 18 m; Percezione passiva 9",langs:"Comune, Goblin",cr:"1/4",source:"SRD 5.2",
+    traits:"",actions:"Scimitarra. Tiro per colpire in mischia: +4, portata 1,5 m. Colpito: 5 (1d6 + 2) danni taglienti, più 2 (1d4) danni taglienti se l'attacco ha vantaggio.\n\nArco corto. Tiro per colpire a distanza: +4, gittata 24/96 m. Colpito: 5 (1d6 + 2) danni perforanti, più 2 (1d4) danni perforanti se l'attacco ha vantaggio.",
+    bonus:"Fuga agile. Il goblin esegue l'azione Disimpegno o Nascondersi.",reactions:"",legendary:"",notes:""};
+  const ske={id:uid(),sample:true,name:"Scheletro",size:"Media",type:"Non morto",align:"legale malvagio",ac:13,acNote:"frammenti di armatura",hp:13,hpF:"2d8 + 4",speed:"9 m",init:null,
+    ab:{for:10,des:16,cos:15,int:6,sag:8,car:5},saves:[],skills:"",vuln:"contundenti",res:"",imm:"veleno; Avvelenato, Indebolimento",senses:"scurovisione 18 m; Percezione passiva 9",langs:"capisce le lingue che conosceva in vita ma non può parlare",cr:"1/4",source:"SRD 5.2",
+    traits:"",actions:"Spada corta. Tiro per colpire in mischia: +5, portata 1,5 m. Colpito: 6 (1d6 + 3) danni perforanti.\n\nArco corto. Tiro per colpire a distanza: +5, gittata 24/96 m. Colpito: 6 (1d6 + 3) danni perforanti.",
+    bonus:"",reactions:"",legendary:"",notes:"Nelle cripte sotto la cappella di Valdirupe (esempio)."};
+  const npcs=[
+    {id:uid(),sample:true,name:"Mirela Voss (es.)",role:"Locandiera del Cinghiale Zoppo",species:"Umana",place:"Valdirupe",faction:"",attitude:"amichevole",status:"vivo",visible:true,
+      look:"Cinquant'anni, grembiule sempre macchiato di vino, una cicatrice sul mento.",voice:"Parla svelta, chiama tutti “tesoro”, tamburella le dita sul bancone.",
+      goal:"Tenere la locanda fuori dai guai con la Gilda del Sale.",secret:"Nasconde in cantina il fratello ricercato, Teodric.",notes:"Offre una stanza gratis se il gruppo libera la cripta.",statId:null},
+    {id:uid(),sample:true,name:"Capitano Arno Dell (es.)",role:"Capo della guardia cittadina",species:"Nano",place:"Valdirupe",faction:"Gilda del Sale",attitude:"indifferente",status:"vivo",visible:false,
+      look:"Barba grigia legata in due trecce, armatura lucidata a specchio.",voice:"Frasi brevi, non guarda mai negli occhi.",
+      goal:"Arrestare Teodric prima della fine del mese.",secret:"È pagato dalla Gilda per chiudere un occhio sui contrabbandieri.",notes:"",statId:null}
+  ];
+  return {sample:true,tab:"npc",sel:null,mon:[gob,ske],npc:npcs};
+}
+let S;
+function load(){
+  try{const r=localStorage.getItem(KEY); if(r){S=JSON.parse(r); return}}catch(e){}
+  S=sample(); S.sel=S.npc[0].id;
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+let editing=false, confirmDel=false, filt={a:"",f:"",c:""};
+const coll=()=>S.tab==="npc"?S.npc:S.mon;
+const findMon=id=>S.mon.find(m=>m.id===id);
+const findNpc=id=>S.npc.find(m=>m.id===id);
+const cur=()=>coll().find(x=>x.id===S.sel);
+function toast(t){const el=document.createElement("div");el.className="toast";el.textContent=t;toasts.appendChild(el);setTimeout(()=>el.remove(),3200)}
+const initOf=m=>m.init??mod(m.ab.des);
+
+/* ===== elenco ===== */
+function matches(x){
+  const q=document.getElementById("q").value.trim().toLowerCase();
+  if(S.tab==="npc"){
+    if(filt.a&&x.attitude!==filt.a) return false;
+    if(filt.f&&(x.faction||"")!==filt.f) return false;
+    if(!q) return true;
+    return [x.name,x.role,x.species,x.place,x.faction,x.notes].join(" ").toLowerCase().includes(q);
+  } else {
+    if(filt.c&&x.cr!==filt.c) return false;
+    if(!q) return true;
+    return [x.name,x.type,x.size,x.source,x.notes].join(" ").toLowerCase().includes(q);
+  }
+}
+function renderFilters(){
+  const el=document.getElementById("filters");
+  if(S.tab==="npc"){
+    const facs=[...new Set(S.npc.map(n=>n.faction).filter(Boolean))].sort();
+    el.innerHTML=`<select id="fA" aria-label="Atteggiamento"><option value="">Tutti gli atteggiamenti</option>${ATT.map(a=>`<option value="${a}"${filt.a===a?" selected":""}>${a[0].toUpperCase()+a.slice(1)}</option>`).join("")}</select>
+      <select id="fF" aria-label="Fazione"><option value="">Tutte le fazioni</option>${facs.map(f=>`<option${filt.f===f?" selected":""}>${esc(f)}</option>`).join("")}</select>`;
+  } else {
+    const crs=[...new Set(S.mon.map(m=>m.cr))].sort((a,b)=>crNum(a)-crNum(b));
+    el.innerHTML=`<select id="fC" aria-label="Grado di Sfida"><option value="">Tutti i GS</option>${crs.map(c=>`<option value="${c}"${filt.c===c?" selected":""}>GS ${c}</option>`).join("")}</select>`;
+  }
+}
+function renderList(){
+  const items=coll().filter(matches).sort((a,b)=>S.tab==="mon"?(crNum(a.cr)-crNum(b.cr))||a.name.localeCompare(b.name):a.name.localeCompare(b.name));
+  const ul=document.getElementById("list");
+  if(!coll().length){ul.innerHTML=`<li class="empty">${S.tab==="npc"?"Nessun PNG. Premi “+ Nuovo PNG” per crearne uno.":"Nessun mostro. Premi “+ Nuovo mostro” o duplica uno esistente."}</li>`;return}
+  if(!items.length){ul.innerHTML=`<li class="empty">Nessun risultato per questa ricerca.</li>`;return}
+  ul.innerHTML=items.map(x=>S.tab==="npc"?`
+    <li class="item${x.id===S.sel?" sel":""}" data-id="${x.id}" tabindex="0">
+      <div style="min-width:0"><div class="name">${esc(x.name)}</div><div class="meta">${esc([x.role,x.place].filter(Boolean).join(" · ")||"—")}</div></div>
+      <div class="right group" style="justify-content:flex-end">${x.status!=="vivo"?`<span class="pill st-${x.status}">${x.status}</span>`:""}<span class="pill att-${x.attitude}">${x.attitude}</span></div>
+    </li>`:`
+    <li class="item${x.id===S.sel?" sel":""}" data-id="${x.id}" tabindex="0">
+      <div style="min-width:0"><div class="name">${esc(x.name)}</div><div class="meta">${esc(x.size+" · "+x.type)} · <span class="num">CA ${x.ac} · PF ${x.hp}</span></div></div>
+      <div class="right"><div class="gs">GS ${x.cr}</div><div class="hint num">${XP[x.cr].toLocaleString("it-IT")} PE</div></div>
+    </li>`).join("");
+}
+
+/* ===== testo a voci: "Nome. Testo" separati da riga vuota ===== */
+function entries(t){
+  return (t||"").split(/\n\s*\n/).map(s=>s.trim()).filter(Boolean).map(s=>{
+    const m=s.match(/^([^.\n]{1,60}?(?:\([^)]*\))?)\.\s+([\s\S]*)$/);
+    return m?`<p class="entry"><b>${esc(m[1])}.</b> ${esc(m[2])}</p>`:`<p class="entry">${esc(s)}</p>`;
+  }).join("");
+}
+
+/* ===== dettaglio ===== */
+function renderDetail(){
+  const box=document.getElementById("detail"); const x=cur();
+  if(editing){const y=editing==="new"?null:x;box.innerHTML=S.tab==="npc"?npcForm(y):monForm(y); return}
+  if(!x){box.innerHTML=`<div class="empty">Seleziona ${S.tab==="npc"?"un PNG":"un mostro"} dall'elenco.</div>`;return}
+  box.innerHTML=(S.tab==="npc"?npcView(x):monView(x))+`
+    <div class="group" style="margin-top:18px">
+      <button class="btn" data-act="edit">Modifica</button>
+      <button class="btn" data-act="dup">Duplica</button>
+      <button class="btn ghost danger" data-act="del">${confirmDel?"Conferma eliminazione":"Elimina"}</button>
+    </div>`;
+}
+function npcView(n){
+  const m=n.statId&&findMon(n.statId);
+  const f=(k,v)=>v?`<div class="fact"><div class="label">${k}</div><div class="v">${esc(v)}</div></div>`:"";
+  const b=(k,v)=>v?`<div class="block"><h3>${k}</h3><p>${esc(v)}</p></div>`:"";
+  return `<div class="npc-head"><h2>${esc(n.name)}</h2><span class="pill att-${n.attitude}">${n.attitude}</span>${n.status!=="vivo"?`<span class="pill st-${n.status}">${n.status}</span>`:""}${n.visible?`<span class="pill vis">visibile ai giocatori</span>`:""}</div>
+    <div class="hint">${esc(n.role||"")}</div>
+    <div class="facts">${f("Specie",n.species)}${f("Luogo",n.place)}${f("Fazione",n.faction)}</div>
+    ${b("Aspetto",n.look)}${b("Voce e modi",n.voice)}${b("Obiettivo",n.goal)}${b("Note",n.notes)}
+    ${n.secret?`<div class="secret"><h3>Segreto · solo per il master</h3><p style="margin:4px 0 0;white-space:pre-wrap">${esc(n.secret)}</p></div>`:""}
+    <div class="block"><h3>Statistiche</h3>${m?`<div class="quick"><button class="linkbtn" data-goto="${m.id}">${esc(m.name)}</button><span class="num">CA ${m.ac}</span><span class="num">PF ${m.hp}</span><span class="num">Iniz. ${sg(initOf(m))}</span><span class="gs">GS ${m.cr}</span></div>`:`<p class="hint">Nessun blocco statistiche collegato. Usa “Modifica” per sceglierne uno.</p>`}</div>`;
+}
+function monView(m){
+  const p=pb(m.cr);
+  const row=([k,l])=>{const s=m.ab[k],md=mod(s),sv=md+(m.saves.includes(k)?p:0);return `<tr><td class="k">${l}</td><td>${s}</td><td>${sg(md)}</td><td>${sg(sv)}</td></tr>`};
+  const tbl=rows=>`<table class="abil"><thead><tr><th></th><th></th><th>Mod</th><th>TS</th></tr></thead><tbody>${rows.map(row).join("")}</tbody></table>`;
+  const ln=(k,v)=>v?`<div class="line"><b>${k}</b> ${esc(v)}</div>`:"";
+  const sec=(h,t)=>t&&t.trim()?`<h3>${h}</h3>${entries(t)}`:"";
+  const users=S.npc.filter(n=>n.statId===m.id);
+  return `<div class="sb">
+    <h2>${esc(m.name)}</h2>
+    <div class="sub">${esc(m.type)} di taglia ${esc(m.size).toLowerCase()}, ${esc(m.align)}</div>
+    <hr>
+    <div class="line"><b>CA</b> <span class="num">${m.ac}</span>${m.acNote?` (${esc(m.acNote)})`:""} &nbsp; <b>Iniziativa</b> <span class="num">${sg(initOf(m))} (${10+initOf(m)})</span></div>
+    <div class="line"><b>PF</b> <span class="num">${m.hp}</span>${m.hpF?` (${esc(m.hpF)})`:""}</div>
+    ${ln("Velocità",m.speed)}
+    <hr>
+    <div class="abil-wrap">${tbl(AB.slice(0,3))}${tbl(AB.slice(3))}</div>
+    <hr>
+    ${ln("Abilità",m.skills)}${ln("Vulnerabilità",m.vuln)}${ln("Resistenze",m.res)}${ln("Immunità",m.imm)}${ln("Sensi",m.senses)}${ln("Linguaggi",m.langs||"—")}
+    <div class="line"><b>GS</b> <span class="num">${m.cr} (PE ${XP[m.cr].toLocaleString("it-IT")}; BC ${sg(p)})</span></div>
+    ${sec("Tratti",m.traits)}${sec("Azioni",m.actions)}${sec("Azioni bonus",m.bonus)}${sec("Reazioni",m.reactions)}${sec("Azioni leggendarie",m.legendary)}
+  </div>
+  <div class="quick" style="margin-top:12px"><span class="label">Per il tracker</span><span class="num">CA ${m.ac}</span><span class="num">PF max ${m.hp}</span><span class="num">Bonus iniz. ${sg(initOf(m))}</span></div>
+  ${m.notes?`<div class="block"><h3>Note del master</h3><p>${esc(m.notes)}</p></div>`:""}
+  <div class="used hint">Fonte: ${esc(m.source||"personalizzato")}${users.length?` · Usato da: ${users.map(u=>`<button class="linkbtn" data-gonpc="${u.id}">${esc(u.name)}</button>`).join(", ")}`:""}</div>`;
+}
+
+/* ===== editor ===== */
+const inp=(id,label,val,cls="s2",type="text",extra="")=>`<label class="${cls}">${label}<input type="${type}" id="${id}" value="${esc(val??"")}" ${extra}></label>`;
+const ta=(id,label,val,cls="s6",ph="")=>`<label class="${cls}">${label}<textarea id="${id}" placeholder="${esc(ph)}">${esc(val??"")}</textarea></label>`;
+const sel=(id,label,opts,val,cls="s2")=>`<label class="${cls}">${label}<select id="${id}">${opts.map(o=>Array.isArray(o)?`<option value="${o[0]}"${o[0]===val?" selected":""}>${esc(o[1])}</option>`:`<option${o===val?" selected":""}>${o}</option>`).join("")}</select></label>`;
+const bar=`<div class="formbar"><button class="btn primary" type="submit">Salva</button><button class="btn ghost" type="button" data-act="cancel">Annulla</button></div>`;
+function npcForm(n){
+  n=n||{name:"",role:"",species:"",place:"",faction:"",attitude:"indifferente",status:"vivo",visible:false,look:"",voice:"",goal:"",secret:"",notes:"",statId:null};
+  const mons=[["","— nessuno —"],...[...S.mon].sort((a,b)=>a.name.localeCompare(b.name)).map(m=>[m.id,`${m.name} (GS ${m.cr})`])];
+  return `<h2 style="margin-bottom:12px">${n.id?"Modifica PNG":"Nuovo PNG"}</h2><form class="edit" id="form" autocomplete="off">
+    ${inp("eName","Nome",n.name,"s3","text","required")}${inp("eRole","Ruolo",n.role,"s3","text",'placeholder="es. Fabbro del villaggio"')}
+    ${inp("eSpecies","Specie",n.species)}${inp("ePlace","Luogo",n.place)}${inp("eFaction","Fazione",n.faction)}
+    ${sel("eAtt","Atteggiamento verso il gruppo",ATT.map(a=>[a,a[0].toUpperCase()+a.slice(1)]),n.attitude)}
+    ${sel("eStatus","Stato",STATUS.map(a=>[a,a[0].toUpperCase()+a.slice(1)]),n.status)}
+    ${sel("eStat","Blocco statistiche",mons,n.statId||"")}
+    ${ta("eLook","Aspetto",n.look,"s3")}${ta("eVoice","Voce e modi",n.voice,"s3","Come lo interpreti al tavolo")}
+    ${ta("eGoal","Obiettivo",n.goal,"s3")}${ta("eSecret","Segreto (solo per il master)",n.secret,"s3")}
+    ${ta("eNotes","Note",n.notes)}
+    <label class="chk s6"><input type="checkbox" id="eVis"${n.visible?" checked":""}> Visibile ai giocatori (servirà con l'area giocatori; il segreto resta sempre privato)</label>
+    ${bar}</form>`;
+}
+function monForm(m){
+  m=m||{name:"",size:"Media",type:"Umanoide",align:"neutrale",ac:12,acNote:"",hp:10,hpF:"",speed:"9 m",init:null,ab:{for:10,des:10,cos:10,int:10,sag:10,car:10},saves:[],skills:"",vuln:"",res:"",imm:"",senses:"Percezione passiva 10",langs:"",cr:"1/4",source:"Personalizzato",traits:"",actions:"",bonus:"",reactions:"",legendary:"",notes:""};
+  const ph="Nome. Testo dell'azione.\n\nUn'altra voce. Separa le voci con una riga vuota.";
+  return `<h2 style="margin-bottom:12px">${m.id?"Modifica mostro":"Nuovo mostro"}</h2><form class="edit" id="form" autocomplete="off">
+    ${inp("eName","Nome",m.name,"s4","text","required")}${sel("eCr","Grado di Sfida",CRS.map(c=>[c,`${c} (${XP[c].toLocaleString("it-IT")} PE)`]),m.cr)}
+    ${sel("eSize","Taglia",SIZES,m.size)}${inp("eType","Tipo",m.type)}${inp("eAlign","Allineamento",m.align)}
+    ${inp("eAc","CA",m.ac,"s1","number",'min="0"')}${inp("eAcNote","Nota CA",m.acNote,"s2")}${inp("eHp","PF",m.hp,"s1","number",'min="1"')}${inp("eHpF","Formula PF",m.hpF,"s2",'text','placeholder="es. 3d8 + 6"')}
+    ${inp("eSpeed","Velocità",m.speed,"s3")}${inp("eInit","Bonus iniziativa (vuoto = mod. DES)",m.init??"","s3","number")}
+    <div class="sep">Caratteristiche</div>
+    <div class="abed">${AB.map(([k,l])=>`<label>${l}<input type="number" id="a_${k}" value="${m.ab[k]}" min="1" max="30"><span class="ts"><input type="checkbox" id="s_${k}"${m.saves.includes(k)?" checked":""}> TS comp.</span></label>`).join("")}</div>
+    ${inp("eSkills","Abilità",m.skills,"s3","text",'placeholder="es. Percezione +4, Furtività +6"')}${inp("eSenses","Sensi",m.senses,"s3")}
+    ${inp("eVuln","Vulnerabilità",m.vuln)}${inp("eRes","Resistenze",m.res)}${inp("eImm","Immunità",m.imm)}
+    ${inp("eLangs","Linguaggi",m.langs,"s3")}${inp("eSource","Fonte",m.source,"s3","text",'placeholder="es. Manuale dei Mostri p. 42"')}
+    <div class="sep">Tratti e azioni</div>
+    <p class="hint s6" style="margin:0">Scrivi una voce per paragrafo: il nome, un punto, poi il testo. Puoi incollare il testo dal tuo manuale.</p>
+    ${ta("eTraits","Tratti",m.traits,"s6",ph)}${ta("eActions","Azioni",m.actions,"s6",ph)}
+    ${ta("eBonus","Azioni bonus",m.bonus,"s3")}${ta("eReactions","Reazioni",m.reactions,"s3")}
+    ${ta("eLegendary","Azioni leggendarie",m.legendary,"s6")}${ta("eNotes","Note del master",m.notes,"s6")}
+    ${bar}</form>`;
+}
+function readForm(){
+  const v=id=>document.getElementById(id).value.trim();
+  const x=cur(); const isNew=!x||editing==="new";
+  if(S.tab==="npc"){
+    const n={id:isNew?uid():x.id,name:v("eName"),role:v("eRole"),species:v("eSpecies"),place:v("ePlace"),faction:v("eFaction"),attitude:v("eAtt"),status:v("eStatus"),
+      statId:v("eStat")||null,look:v("eLook"),voice:v("eVoice"),goal:v("eGoal"),secret:v("eSecret"),notes:v("eNotes"),visible:document.getElementById("eVis").checked};
+    if(isNew) S.npc.push(n); else Object.assign(x,n,{sample:false});
+    S.sel=n.id;
+  } else {
+    const num=(id,d)=>{const r=parseInt(v(id),10);return isNaN(r)?d:r};
+    const m={id:isNew?uid():x.id,name:v("eName"),cr:v("eCr"),size:v("eSize"),type:v("eType"),align:v("eAlign"),ac:num("eAc",10),acNote:v("eAcNote"),hp:Math.max(1,num("eHp",1)),hpF:v("eHpF"),
+      speed:v("eSpeed"),init:v("eInit")===""?null:num("eInit",0),ab:Object.fromEntries(AB.map(([k])=>[k,Math.min(30,Math.max(1,num("a_"+k,10)))])),
+      saves:AB.map(([k])=>k).filter(k=>document.getElementById("s_"+k).checked),skills:v("eSkills"),senses:v("eSenses"),vuln:v("eVuln"),res:v("eRes"),imm:v("eImm"),
+      langs:v("eLangs"),source:v("eSource"),traits:v("eTraits"),actions:v("eActions"),bonus:v("eBonus"),reactions:v("eReactions"),legendary:v("eLegendary"),notes:v("eNotes")};
+    if(isNew) S.mon.push(m); else Object.assign(x,m,{sample:false});
+    S.sel=m.id;
+  }
+}
+
+/* ===== render generale ===== */
+function render(){
+  tabNpc.setAttribute("aria-selected",S.tab==="npc"); tabMon.setAttribute("aria-selected",S.tab==="mon");
+  cNpc.textContent=S.npc.length; cMon.textContent=S.mon.length;
+  newBtn.textContent=S.tab==="npc"?"+ Nuovo PNG":"+ Nuovo mostro";
+  const hasSample=S.npc.some(x=>x.sample)||S.mon.some(x=>x.sample);
+  sampleNote.innerHTML=hasSample?`<div class="sample"><span>Ci sono PNG inventati (es.) e due mostri del SRD 5.2 di esempio.</span><button class="btn small" id="clearSample">Rimuovi gli esempi</button></div>`:"";
+  renderFilters(); renderList(); renderDetail();
+}
+function switchTab(t){if(S.tab===t)return;S.tab=t;editing=false;confirmDel=false;filt={a:"",f:"",c:""};const f=coll()[0];S.sel=f?f.id:null;save();render()}
+tabNpc.onclick=()=>switchTab("npc"); tabMon.onclick=()=>switchTab("mon");
+q.oninput=()=>renderList();
+filters.addEventListener("change",e=>{if(e.target.id==="fA")filt.a=e.target.value;if(e.target.id==="fF")filt.f=e.target.value;if(e.target.id==="fC")filt.c=e.target.value;renderList()});
+function pick(id){S.sel=id;editing=false;confirmDel=false;save();render();if(matchMedia("(max-width:860px)").matches)detail.scrollIntoView({behavior:"smooth",block:"start"})}
+list.addEventListener("click",e=>{const r=e.target.closest(".item");if(r)pick(r.dataset.id)});
+list.addEventListener("keydown",e=>{if(e.key==="Enter"){const r=e.target.closest(".item");if(r)pick(r.dataset.id)}});
+newBtn.onclick=()=>{editing="new";confirmDel=false;renderDetail();detail.scrollIntoView({behavior:"smooth",block:"start"});setTimeout(()=>document.getElementById("eName")?.focus(),50)};
+detail.addEventListener("click",e=>{
+  const t=e.target.closest("button"); if(!t) return;
+  if(t.dataset.goto){S.tab="mon";S.sel=t.dataset.goto;editing=false;filt={a:"",f:"",c:""};save();render();return}
+  if(t.dataset.gonpc){S.tab="npc";S.sel=t.dataset.gonpc;editing=false;filt={a:"",f:"",c:""};save();render();return}
+  const a=t.dataset.act, x=cur();
+  if(a==="edit"){editing=true;renderDetail()}
+  else if(a==="cancel"){editing=false;renderDetail()}
+  else if(a==="dup"&&x){const c=JSON.parse(JSON.stringify(x));c.id=uid();c.sample=false;c.name=x.name.replace(/ \(es\.\)$/,"")+" (copia)";coll().push(c);S.sel=c.id;editing=true;save();render();toast("Copia creata: modificala e salva")}
+  else if(a==="del"&&x){
+    if(!confirmDel){confirmDel=true;renderDetail();return}
+    const i=coll().indexOf(x); coll().splice(i,1);
+    if(S.tab==="mon") S.npc.forEach(n=>{if(n.statId===x.id)n.statId=null});
+    confirmDel=false; const f=coll()[0]; S.sel=f?f.id:null; save(); render(); toast(`${x.name} eliminato`);
+  }
+});
+detail.addEventListener("submit",e=>{e.preventDefault();readForm();editing=false;save();render();toast("Salvato")});
+document.addEventListener("click",e=>{if(e.target.id==="clearSample"){S.npc=S.npc.filter(x=>!x.sample);S.mon=S.mon.filter(x=>!x.sample);S.npc.forEach(n=>{if(n.statId&&!findMon(n.statId))n.statId=null});const f=coll()[0];S.sel=f?f.id:null;editing=false;save();render();toast("Esempi rimossi")}});
+
+/* ===== backup ===== */
+backupBtn.onclick=()=>{dlgText.value=JSON.stringify({app:"dmpro-png-mostri",v:1,npc:S.npc,mon:S.mon},null,1);dlg.showModal()};
+dlgClose.onclick=()=>dlg.close();
+copyBtn.onclick=()=>{navigator.clipboard?.writeText(dlgText.value).then(()=>toast("Copiato negli appunti"),()=>{dlgText.select();toast("Testo selezionato: copialo con Ctrl+C")})??(dlgText.select())};
+fileIn.onchange=()=>{const f=fileIn.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{dlgText.value=r.result;toast("File caricato: premi Importa")};r.readAsText(f)};
+importBtn.onclick=()=>{
+  try{const d=JSON.parse(dlgText.value); if(!Array.isArray(d.npc)||!Array.isArray(d.mon)) throw 0;
+    S.npc=d.npc;S.mon=d.mon;S.sample=false;const f=coll()[0];S.sel=f?f.id:null;editing=false;save();render();dlg.close();toast(`Importati ${d.npc.length} PNG e ${d.mon.length} mostri`)}
+  catch(e){toast("Il testo non è un backup valido di PNG e Mostri")}
+};
+load(); render();
+</script>

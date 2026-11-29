@@ -1,0 +1,126 @@
+<title>Dungeon Master Pro</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@500;700&family=Alegreya+Sans:wght@400;500;700&display=swap">
+<style>
+/* Layout: barra dell'app in alto (nome, menu dei moduli, backup completo); sotto, il modulo scelto a tutta pagina. I moduli condividono gli stessi dati salvati. */
+:root{
+  --bg:#eef1f0; --surface:#ffffff; --line:#c9d2cf; --fg:#1b2422; --muted:#5a6964;
+  --accent:#1f6f66; --accent-fg:#ffffff; --brand:#15302c; --brand-fg:#e8f1ef; --brand-muted:#9fbab5;
+  --font-display:"Alegreya SC", Georgia, serif;
+  --font-body:"Alegreya Sans", "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#121816; --surface:#1a2220; --line:#2e3a37; --fg:#e4ebe8; --muted:#93a39e;
+  --accent:#4fb3a5; --accent-fg:#0b1513; --brand:#0b1110; --brand-fg:#e4ebe8; --brand-muted:#7f948f;
+  color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#121816; --surface:#1a2220; --line:#2e3a37; --fg:#e4ebe8; --muted:#93a39e;
+  --accent:#4fb3a5; --accent-fg:#0b1513; --brand:#0b1110; --brand-fg:#e4ebe8; --brand-muted:#7f948f;
+  color-scheme:dark;}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:16px;display:flex;flex-direction:column}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--brand)}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.appbar{flex:none;background:var(--brand);color:var(--brand-fg);display:flex;align-items:center;gap:8px 20px;flex-wrap:wrap;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:8px}
+.brand{font-family:var(--font-display);font-weight:700;font-size:19px;letter-spacing:.02em;white-space:nowrap}
+.brand small{display:block;font-family:var(--font-body);font-weight:500;font-size:12px;color:var(--brand-muted);letter-spacing:.04em}
+nav.mods{display:flex;gap:4px;overflow-x:auto;flex:1 1 auto;min-width:0;scrollbar-width:none}
+nav.mods a{color:var(--brand-muted);text-decoration:none;font-weight:700;padding:8px 14px;border-radius:8px;white-space:nowrap;min-height:40px;display:flex;align-items:center}
+nav.mods a:hover{color:var(--brand-fg)}
+nav.mods a[aria-current="page"]{background:var(--accent);color:var(--accent-fg)}
+.bk{background:transparent;border:1px solid var(--brand-muted);color:var(--brand-fg);border-radius:8px;padding:6px 12px;min-height:38px;font-weight:600;white-space:nowrap}
+@media (max-width:640px){.brand small{display:none}.bk{order:2;margin-left:auto}nav.mods{order:3;flex-basis:100%}nav.mods a{padding:8px 10px}}
+#frame{flex:1 1 auto;width:100%;border:0;display:block;background:var(--bg);min-height:0}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--fg);max-width:min(640px,calc(100vw - 32px));width:100%;padding:16px}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog h2{font-family:var(--font-display);margin:0}
+dialog textarea{width:100%;min-height:220px;font:12px ui-monospace,Menlo,monospace;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 14px;min-height:40px;font-weight:600}
+.btn.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.hint{font-size:13px;color:var(--muted)}
+.msg{min-height:1.2em;font-weight:600;font-size:14px}
+</style>
+
+<header class="appbar">
+  <div class="brand">Dungeon Master Pro<small>Regole 2024 · lato master</small></div>
+  <nav class="mods" id="mods" aria-label="Moduli">
+    <a href="#campagna" data-m="campagna">Campagna</a>
+    <a href="#combattimento" data-m="combattimento">Combattimento</a>
+    <a href="#png-mostri" data-m="png-mostri">PNG e mostri</a>
+    <a href="#note-trame" data-m="note-trame">Note e trame</a>
+  </nav>
+  <button class="bk" id="bkBtn">Backup completo</button>
+</header>
+<iframe id="frame" title="Modulo" allow="clipboard-write"></iframe>
+
+<dialog id="dlg">
+  <div class="row" style="justify-content:space-between;margin-top:0"><h2>Backup completo</h2><button class="btn" id="dlgClose">Chiudi</button></div>
+  <p class="hint">Contiene tutti i moduli: campagne, sessioni, gruppo, combattimento, PNG, mostri, note e trame. Copia il testo e salvalo in un file. Per ripristinare, incolla un backup o scegli il file e premi “Importa”: sostituisce tutti i dati attuali.</p>
+  <textarea id="bkText" aria-label="Dati di backup"></textarea>
+  <div class="row">
+    <button class="btn" id="copyBtn">Copia</button>
+    <label class="btn" for="fileIn" style="display:inline-flex;align-items:center">Scegli file…</label>
+    <input type="file" id="fileIn" accept=".json,.txt,application/json" hidden>
+    <button class="btn primary" id="impBtn">Importa</button>
+    <span class="msg" id="msg" role="status"></span>
+  </div>
+</dialog>
+
+<!--TEMPLATES-->
+
+<script>
+const MODS=["campagna","combattimento","png-mostri","note-trame"];
+const RESET=':root{color-scheme:light;box-sizing:border-box}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}';
+const frame=document.getElementById("frame");
+let current=null, nextSub=null;
+
+function syncTheme(){
+  try{const d=frame.contentDocument&&frame.contentDocument.documentElement; if(!d) return;
+    const t=document.documentElement.getAttribute("data-theme"); t?d.setAttribute("data-theme",t):d.removeAttribute("data-theme")}catch(e){}
+}
+new MutationObserver(syncTheme).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+frame.addEventListener("load",()=>{
+  syncTheme();
+  if(nextSub){const s=nextSub; nextSub=null; try{frame.contentWindow.dmproView&&frame.contentWindow.dmproView(s)}catch(e){}}
+});
+
+function show(m){
+  if(!MODS.includes(m)) m="campagna";
+  current=m;
+  document.querySelectorAll("#mods a").forEach(a=>a.dataset.m===m?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
+  const tpl=document.getElementById("m-"+m);
+  frame.title=tpl?document.querySelector(`#mods a[data-m="${m}"]`).textContent:"Modulo";
+  frame.srcdoc='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+RESET+'</style></head><body>'+(tpl?tpl.innerHTML:"")+'</body></html>';
+}
+function route(){show((location.hash||"#campagna").slice(1))}
+window.addEventListener("hashchange",route);
+/* i moduli possono chiedere di aprirne un altro, es. dal bestiario al costruttore di incontri */
+window.dmproGo=function(m,sub){nextSub=sub||null; if(location.hash==="#"+m) show(m); else location.hash=m};
+
+/* backup completo: tutte le chiavi dmpro-* */
+const dlg=document.getElementById("dlg"), bkText=document.getElementById("bkText"), msg=document.getElementById("msg");
+document.getElementById("bkBtn").onclick=()=>{
+  const keys={}; try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i); if(k.startsWith("dmpro-")) keys[k]=JSON.parse(localStorage.getItem(k))}}catch(e){}
+  bkText.value=JSON.stringify({app:"dungeon-master-pro",v:1,creato:new Date().toISOString().slice(0,10),dati:keys},null,1);
+  msg.textContent=Object.keys(keys).length?"":"Nessun dato salvato ancora: i moduli mostrano solo gli esempi.";
+  dlg.showModal();
+};
+document.getElementById("dlgClose").onclick=()=>dlg.close();
+document.getElementById("copyBtn").onclick=()=>{
+  if(!navigator.clipboard){bkText.select();msg.textContent="Testo selezionato: copialo con Ctrl+C";return}
+  navigator.clipboard.writeText(bkText.value).then(()=>{msg.textContent="Copiato negli appunti"},()=>{bkText.select();msg.textContent="Testo selezionato: copialo con Ctrl+C"});
+};
+document.getElementById("fileIn").onchange=e=>{const f=e.target.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{bkText.value=r.result; msg.textContent="File caricato: premi Importa"}; r.readAsText(f)};
+document.getElementById("impBtn").onclick=()=>{
+  try{const d=JSON.parse(bkText.value); if(d.app!=="dungeon-master-pro"||!d.dati) throw 0;
+    for(const [k,v] of Object.entries(d.dati)) if(k.startsWith("dmpro-")) localStorage.setItem(k,JSON.stringify(v));
+    msg.textContent=""; dlg.close(); show(current);
+  }catch(e){msg.textContent="Questo non è un backup completo di Dungeon Master Pro. Il backup di un singolo modulo si importa dal pulsante Backup di quel modulo."}
+};
+route();
+</script>
