@@ -350,5 +350,5 @@ dlgClose.onclick=()=>dlg.close();
 copyBtn.onclick=()=>{if(!navigator.clipboard){dlgText.select();return}navigator.clipboard.writeText(dlgText.value).then(()=>toast("Copiato negli appunti"),()=>{dlgText.select();toast("Testo selezionato: copialo con Ctrl+C")})};
 fileIn.onchange=()=>{const f=fileIn.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{dlgText.value=r.result;toast("File caricato: premi Importa")};r.readAsText(f)};
 importBtn.onclick=()=>{try{const d=JSON.parse(dlgText.value);if(!Array.isArray(d.camps)||!d.camps.length)throw 0;S.camps=d.camps;S.cur=d.camps[0].id;S.sel=null;save();render();dlg.close();toast(`Importate ${d.camps.length} campagne`)}catch(e){toast("Il testo non è un backup valido di Campagna e Sessioni")}};
-load(); render();
+load(); save(); render();
 </script>

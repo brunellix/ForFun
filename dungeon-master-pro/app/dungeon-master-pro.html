@@ -50,6 +50,7 @@ dialog textarea{width:100%;min-height:220px;font:12px ui-monospace,Menlo,monospa
   <div class="brand">Dungeon Master Pro<small>Regole 2024 · lato master</small></div>
   <nav class="mods" id="mods" aria-label="Moduli">
     <a href="#campagna" data-m="campagna">Campagna</a>
+    <a href="#personaggi" data-m="personaggi">Personaggi</a>
     <a href="#combattimento" data-m="combattimento">Combattimento</a>
     <a href="#png-mostri" data-m="png-mostri">PNG e mostri</a>
     <a href="#note-trame" data-m="note-trame">Note e trame</a>
@@ -60,7 +61,7 @@ dialog textarea{width:100%;min-height:220px;font:12px ui-monospace,Menlo,monospa
 
 <dialog id="dlg">
   <div class="row" style="justify-content:space-between;margin-top:0"><h2>Backup completo</h2><button class="btn" id="dlgClose">Chiudi</button></div>
-  <p class="hint">Contiene tutti i moduli: campagne, sessioni, gruppo, combattimento, PNG, mostri, note e trame. Copia il testo e salvalo in un file. Per ripristinare, incolla un backup o scegli il file e premi “Importa”: sostituisce tutti i dati attuali.</p>
+  <p class="hint">Contiene tutti i moduli: campagne, sessioni, personaggi, combattimento, PNG, mostri, note e trame. Copia il testo e salvalo in un file. Per ripristinare, incolla un backup o scegli il file e premi “Importa”: sostituisce tutti i dati attuali.</p>
   <textarea id="bkText" aria-label="Dati di backup"></textarea>
   <div class="row">
     <button class="btn" id="copyBtn">Copia</button>
@@ -424,7 +425,335 @@ dlgClose.onclick=()=>dlg.close();
 copyBtn.onclick=()=>{if(!navigator.clipboard){dlgText.select();return}navigator.clipboard.writeText(dlgText.value).then(()=>toast("Copiato negli appunti"),()=>{dlgText.select();toast("Testo selezionato: copialo con Ctrl+C")})};
 fileIn.onchange=()=>{const f=fileIn.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{dlgText.value=r.result;toast("File caricato: premi Importa")};r.readAsText(f)};
 importBtn.onclick=()=>{try{const d=JSON.parse(dlgText.value);if(!Array.isArray(d.camps)||!d.camps.length)throw 0;S.camps=d.camps;S.cur=d.camps[0].id;S.sel=null;save();render();dlg.close();toast(`Importate ${d.camps.length} campagne`)}catch(e){toast("Il testo non è un backup valido di Campagna e Sessioni")}};
-load(); render();
+load(); save(); render();
+</script>
+
+</template>
+<template id="m-personaggi">
+<title>Personaggi Giocanti</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@500;700&family=Alegreya+Sans:wght@400;500;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Layout: barra in alto (riposi di gruppo, nuovo PG); sopra la "vista del tavolo" con una scheda compatta per PG, sotto la scheda completa del PG scelto. Stessi token degli altri moduli. */
+:root{
+  --bg:#eef1f0; --surface:#ffffff; --sunk:#e2e7e5; --line:#c9d2cf;
+  --fg:#1b2422; --muted:#5a6964;
+  --accent:#1f6f66; --accent-fg:#ffffff; --accent-soft:#d3ebe7;
+  --blood:#b3322b; --blood-soft:#f6dcd9; --heal:#2f7d3a; --heal-soft:#dcefdc;
+  --temp:#2c5fa8; --temp-soft:#dbe6f6; --warn:#a86a10; --warn-soft:#f5e7cf;
+  --gold:#a8790f;
+  --font-display:"Alegreya SC", Georgia, serif;
+  --font-body:"Alegreya Sans", "Segoe UI", system-ui, sans-serif;
+  --font-num:"JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#121816; --surface:#1a2220; --sunk:#0e1311; --line:#2e3a37;
+  --fg:#e4ebe8; --muted:#93a39e;
+  --accent:#4fb3a5; --accent-fg:#0b1513; --accent-soft:#1d3b37;
+  --blood:#ef6a60; --blood-soft:#3d1f1c; --heal:#6cc278; --heal-soft:#1d3521;
+  --temp:#7fa8e6; --temp-soft:#1d2a3e; --warn:#e3a94b; --warn-soft:#3a2d17;
+  --gold:#e8c063;
+  color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#121816; --surface:#1a2220; --sunk:#0e1311; --line:#2e3a37;
+  --fg:#e4ebe8; --muted:#93a39e;
+  --accent:#4fb3a5; --accent-fg:#0b1513; --accent-soft:#1d3b37;
+  --blood:#ef6a60; --blood-soft:#3d1f1c; --heal:#6cc278; --heal-soft:#1d3521;
+  --temp:#7fa8e6; --temp-soft:#1d2a3e; --warn:#e3a94b; --warn-soft:#3a2d17;
+  --gold:#e8c063;
+  color-scheme:dark;}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:16px;line-height:1.45;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 32px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.num{font-family:var(--font-num);font-variant-numeric:tabular-nums}
+h1,h2,h3{font-family:var(--font-display);font-weight:700;margin:0;text-wrap:balance;letter-spacing:.01em}
+.label{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700}
+.hint{font-size:13px;color:var(--muted)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:12px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px}
+.bar h1{font-size:22px;margin-right:auto}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 14px;min-height:42px;font-weight:600;white-space:nowrap}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.btn.small{min-height:34px;padding:4px 10px;font-size:14px}
+.btn.ghost{background:transparent}
+.btn.danger{color:var(--blood)}
+.group{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input[type=number],input[type=text],select,textarea{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:42px;width:100%}
+textarea{min-height:80px;resize:vertical;line-height:1.4}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;color:var(--muted);min-width:0}
+label.f input,label.f select,label.f textarea{font-size:16px;font-weight:400;color:var(--fg)}
+.sample{font-size:13px;background:var(--warn-soft);color:var(--warn);padding:6px 10px;border-radius:8px;margin-top:16px}
+section.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+.panel h2{font-size:19px}
+.empty{padding:28px 12px;text-align:center;color:var(--muted)}
+
+/* vista del tavolo */
+.table-view{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:20px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:8px;min-width:0}
+.card:hover{border-color:var(--accent)}
+.card.sel{box-shadow:0 0 0 2px var(--accent) inset}
+.card .top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.card .nm{font-family:var(--font-display);font-weight:700;font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .cl{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.nums div{background:var(--sunk);border-radius:6px;padding:4px 6px;text-align:center}
+.nums b{display:block;font-family:var(--font-num);font-size:18px}
+.nums span{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.meter{height:6px;background:var(--sunk);border-radius:3px;overflow:hidden}
+.meter i{display:block;height:100%}
+.insp{font-size:12px;font-weight:700;color:var(--gold);border:1.5px solid var(--gold);border-radius:999px;padding:0 8px;white-space:nowrap}
+.insp.off{color:var(--muted);border-color:var(--line);font-weight:600}
+.slotline{font-size:13px;color:var(--muted);font-family:var(--font-num)}
+
+/* scheda */
+.sheet{margin-top:20px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:900px){.sheet{grid-template-columns:minmax(0,1fr)}}
+.col{display:flex;flex-direction:column;gap:20px;min-width:0}
+.fields{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.c1{grid-column:span 1}.c2{grid-column:span 2}.c3{grid-column:span 3}.c4{grid-column:span 4}.c6{grid-column:1/-1}
+@media (max-width:560px){.fields{grid-template-columns:repeat(2,minmax(0,1fr))}.c3,.c4{grid-column:1/-1}.c1{grid-column:span 1}}
+.from{font-size:12px;color:var(--muted);font-weight:500}
+.abil{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+@media (max-width:560px){.abil{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.ab{background:var(--sunk);border-radius:8px;padding:8px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.ab .k{font-family:var(--font-display);font-weight:700}
+.ab input[type=number]{text-align:center;padding:4px;min-height:36px}
+.ab .m{font-family:var(--font-num);font-size:14px}
+.ab label{display:flex;gap:4px;align-items:center;font-size:12px;color:var(--muted)}
+.ab input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
+.passive{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media (max-width:560px){.passive{grid-template-columns:minmax(0,1fr)}}
+.pv{border:1px solid var(--line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:6px}
+.pv .v{font-family:var(--font-num);font-size:24px;font-weight:700}
+.pv select{min-height:34px;padding:2px 6px;font-size:14px}
+.hpbox{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.hpbox .big{font-family:var(--font-num);font-size:28px;font-weight:700}
+.toggle{display:flex;align-items:center;gap:8px;font-weight:700;border:1.5px solid var(--line);border-radius:999px;padding:6px 14px;background:var(--surface)}
+.toggle[aria-pressed="true"]{border-color:var(--gold);color:var(--gold)}
+.slots{display:flex;flex-direction:column;gap:6px}
+.slot{display:grid;grid-template-columns:54px 70px minmax(0,1fr);gap:10px;align-items:center}
+.slot input{min-height:34px;padding:2px 6px;text-align:center}
+.pips{display:flex;gap:5px;flex-wrap:wrap}
+.pip{width:24px;height:24px;border-radius:50%;border:2px solid var(--accent);background:var(--accent);padding:0}
+.pip.used{background:transparent;border-color:var(--line)}
+.res{display:grid;grid-template-columns:minmax(0,1.3fr) 64px minmax(0,1fr) minmax(0,1.3fr) auto;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px}
+.res input,.res select{min-height:34px;padding:2px 6px;font-size:14px}
+@media (max-width:560px){.res{grid-template-columns:minmax(0,1fr) 64px auto}.res .pips{grid-column:1/-1}.res select{grid-column:1/3}}
+.toasts{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px;z-index:20;max-width:min(360px,calc(100vw - 32px))}
+.toast{background:var(--fg);color:var(--bg);padding:10px 14px;border-radius:10px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+footer{margin-top:28px;font-size:12px;color:var(--muted)}
+</style>
+
+<div class="bar">
+  <h1>Personaggi Giocanti</h1>
+  <div class="group">
+    <button class="btn" id="shortAll">Riposo breve</button>
+    <button class="btn" id="longAll">Riposo lungo</button>
+    <button class="btn primary" id="addPc">+ Personaggio</button>
+  </div>
+</div>
+<div id="note"></div>
+<div class="table-view" id="cards"></div>
+<div id="sheet"></div>
+<footer>Nome, giocatore, classe e livello sono gli stessi del gruppo della campagna attiva; CA, PF e bonus di iniziativa sono gli stessi del tracker di combattimento. Cambiarli qui li cambia anche lì.</footer>
+<div class="toasts" id="toasts"></div>
+
+<script>
+const CKEY="dmpro-campagna-v1", PKEY="dmpro-party-v1", GKEY="dmpro-pg-v1";
+const AB=[["for","FOR"],["des","DES"],["cos","COS"],["int","INT"],["sag","SAG"],["car","CAR"]];
+const PASS=[["perc","Percezione passiva","sag"],["intu","Intuizione passiva","sag"],["inda","Indagine passiva","int"]];
+const RECH=[["breve","Riposo breve"],["uno","Breve: 1 uso, lungo: tutti"],["lungo","Riposo lungo"]];
+const uid=()=>Math.random().toString(36).slice(2,9);
+const esc=s=>String(s??"").replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));
+const mod=s=>Math.floor((s-10)/2);
+const sg=n=>(n>=0?"+":"")+n;
+const pbOf=l=>2+Math.floor((Math.max(1,l)-1)/4);
+function toast(t){const el=document.createElement("div");el.className="toast";el.textContent=t;toasts.appendChild(el);setTimeout(()=>el.remove(),3000)}
+const rd=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+const wr=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+
+/* esempi coerenti con la campagna di esempio */
+const SAMPLE={
+  "Lyra":{cls:"Chierica",sub:"Dominio della Vita",bg:"Accolita",ab:{for:10,des:14,cos:14,int:10,sag:16,car:12},saves:["sag","car"],prof:{perc:1,intu:1,inda:0},speed:"9 m",senses:"Scurovisione 18 m",langs:"Comune, Elfico, Celestiale",
+    slots:[4,2,0,0,0,0,0,0,0],res:[{n:"Incanalare Divinità",max:2,r:"uno"}],hook:"Il suo tempio l'ha mandata a indagare sui morti che si risvegliano.",secret:"Ha sognato la tonaca grigia prima di arrivare a Valdirupe.",debts:"",attune:"",party:{ac:15,hpMax:27,bonus:2}},
+  "Thorin":{cls:"Guerriero",sub:"Campione",bg:"Soldato",ab:{for:16,des:10,cos:16,int:8,sag:12,car:10},saves:["for","cos"],prof:{perc:1,intu:0,inda:0},speed:"9 m",senses:"Scurovisione 36 m",langs:"Comune, Nanico",
+    slots:[0,0,0,0,0,0,0,0,0],res:[{n:"Recuperare Energie",max:2,r:"uno"},{n:"Azione Impetuosa",max:1,r:"breve"}],hook:"Ha un debito d'onore con Mirela Voss.",secret:"",debts:"Deve 50 mo alla Gilda del Sale.",attune:"",party:{ac:18,hpMax:34,bonus:0}},
+  "Pip":{cls:"Ladra",sub:"Furfante",bg:"Criminale",ab:{for:8,des:16,cos:12,int:12,sag:12,car:14},saves:["des","int"],prof:{perc:2,intu:1,inda:1},speed:"9 m",senses:"",langs:"Comune, Halfling, Gergo ladresco",
+    slots:[0,0,0,0,0,0,0,0,0],res:[],hook:"Ha rubato la chiave della cappella al Capitano Dell.",secret:"Il Capitano l'ha vista: aspetta il momento giusto per arrestarla.",debts:"",attune:"",party:{ac:14,hpMax:21,bonus:3}},
+  "Vesper":{cls:"Warlock",sub:"Patrono Immondo",bg:"Sapiente",ab:{for:8,des:14,cos:14,int:12,sag:10,car:16},saves:["sag","car"],prof:{perc:0,intu:1,inda:1},speed:"9 m",senses:"Scurovisione 18 m",langs:"Comune, Infernale",
+    slots:[0,0,0,0,0,0,0,0,0],res:[{n:"Slot del patto (2° livello)",max:2,r:"breve"}],hook:"Il suo patrono vuole qualcosa sepolto nella cripta.",secret:"Il patrono è lo stesso del sacerdote rinnegato.",debts:"",attune:"",party:{ac:13,hpMax:24,bonus:2}}
+};
+function blankPg(){return {sub:"",bg:"",ab:{for:10,des:10,cos:10,int:10,sag:10,car:10},saves:[],prof:{perc:0,intu:0,inda:0},speed:"9 m",senses:"",langs:"Comune",insp:false,
+  slots:Array.from({length:9},()=>({max:0,used:0})),res:[],hdUsed:0,hook:"",secret:"",debts:"",attune:""}}
+
+let C, P, G, sel=null, confirmDel=false;
+function load(){
+  C=rd(CKEY); P=rd(PKEY)||{sample:false,list:[]}; G=rd(GKEY)||{byPid:{}};
+  if(!C||!C.camps||!C.camps.length) return false;
+  const c=camp();
+  // crea le schede mancanti e i PG mancanti nel tracker
+  for(const pl of c.players){
+    if(!G.byPid[pl.id]){
+      const s=c.sample&&SAMPLE[pl.pc]; const g=blankPg();
+      if(s){Object.assign(g,{sub:s.sub,bg:s.bg,ab:{...s.ab},saves:[...s.saves],prof:{...s.prof},speed:s.speed,senses:s.senses,langs:s.langs,slots:s.slots.map(m=>({max:m,used:0})),res:s.res.map(r=>({id:uid(),...r,used:0})),hook:s.hook,secret:s.secret,debts:s.debts,attune:s.attune,sample:true})}
+      G.byPid[pl.id]=g;
+    }
+    partyOf(pl);
+  }
+  if(P.sample) P.sample=false;
+  saveAll(); return true;
+}
+const camp=()=>C.camps.find(x=>x.id===C.cur)||C.camps[0];
+function partyOf(pl){
+  let m=P.list.find(x=>x.campPid===pl.id);
+  if(!m){
+    const nm=(pl.pc||pl.player||"PG").trim();
+    const tpl=P.list.find(o=>!o.campPid&&o.name.replace(/ \(es\.\)$/,"")===nm);
+    const s=camp().sample&&SAMPLE[pl.pc];
+    m={id:uid(),campPid:pl.id,name:nm,level:pl.lvl,ac:tpl?tpl.ac:s?s.party.ac:12,hpMax:tpl?tpl.hpMax:s?s.party.hpMax:10,hp:0,bonus:tpl?tpl.bonus:s?s.party.bonus:0};
+    m.hp=tpl?tpl.hp:m.hpMax; P.list.push(m);
+  }
+  if(camp().sample&&SAMPLE[pl.pc]&&m.ac===12&&m.hpMax===10&&m.bonus===0){const s=SAMPLE[pl.pc].party;m.ac=s.ac;m.hpMax=s.hpMax;m.hp=s.hpMax;m.bonus=s.bonus}
+  m.name=(pl.pc||pl.player||"PG").trim(); m.level=pl.lvl;
+  return m;
+}
+function saveAll(){wr(CKEY,C);wr(PKEY,P);wr(GKEY,G)}
+
+/* ===== vista del tavolo ===== */
+function passive(g,k,lvl){const [,,a]=PASS.find(x=>x[0]===k);return 10+mod(g.ab[a])+(g.prof[k]||0)*pbOf(lvl)}
+function cards(){
+  const c=camp();
+  if(!c.players.length){document.getElementById("cards").innerHTML=`<div class="empty" style="grid-column:1/-1">Il gruppo della campagna “${esc(c.name)}” è vuoto. Premi “+ Personaggio” per aggiungere il primo PG.</div>`;return}
+  document.getElementById("cards").innerHTML=c.players.map(pl=>{
+    const g=G.byPid[pl.id], m=partyOf(pl), r=m.hp/m.hpMax;
+    const col=m.hp===0?"var(--blood)":r>.5?"var(--heal)":r>.25?"var(--warn)":"var(--blood)";
+    const sl=g.slots.map((s,i)=>s.max?`${i+1}°:${s.max-s.used}/${s.max}`:"").filter(Boolean).join(" ");
+    return `<button class="card${pl.id===sel?" sel":""}" data-pid="${pl.id}">
+      <div class="top"><div style="min-width:0"><div class="nm">${esc(pl.pc||"Senza nome")}</div><div class="cl">${esc([pl.cls,"liv. "+pl.lvl,pl.player].filter(Boolean).join(" · "))}</div></div>
+      <span class="insp${g.insp?"":" off"}" title="Ispirazione eroica">${g.insp?"Ispirazione":"—"}</span></div>
+      <div class="nums"><div><b>${m.ac}</b><span>CA</span></div><div><b>${m.hp}</b><span>PF/${m.hpMax}</span></div><div><b>${passive(g,"perc",pl.lvl)}</b><span>Perc.</span></div><div><b>${passive(g,"intu",pl.lvl)}</b><span>Intu.</span></div></div>
+      <div class="meter"><i style="width:${Math.max(0,Math.min(100,r*100))}%;background:${col}"></i></div>
+      ${sl?`<div class="slotline">Slot ${sl}</div>`:""}
+    </button>`}).join("");
+}
+
+/* ===== scheda ===== */
+let allSlots=false;
+const shownSlots=g=>allSlots?9:Math.min(9,Math.max(1,...g.slots.map((x,i)=>x.max?i+2:0)));
+function sheet(){
+  const c=camp(), pl=c.players.find(p=>p.id===sel); const box=document.getElementById("sheet");
+  if(!pl){box.innerHTML=c.players.length?`<p class="hint" style="margin-top:16px">Tocca un personaggio per aprire la sua scheda.</p>`:"";return}
+  const g=G.byPid[pl.id], m=partyOf(pl), pb=pbOf(pl.lvl);
+  const hd=pl.lvl, hdLeft=hd-(g.hdUsed||0);
+  box.innerHTML=`<div class="sheet">
+  <div class="col">
+    <section class="panel"><div class="group" style="justify-content:space-between;margin-bottom:12px"><h2>${esc(pl.pc||"Senza nome")}</h2>
+      <button class="toggle" data-act="insp" aria-pressed="${g.insp}">${g.insp?"Ispirazione eroica":"Nessuna ispirazione"}</button></div>
+      <div class="fields">
+        <label class="f c3"><span>Personaggio <span class="from">· campagna</span></span><input type="text" data-c="pc" value="${esc(pl.pc)}"></label>
+        <label class="f c3"><span>Giocatore <span class="from">· campagna</span></span><input type="text" data-c="player" value="${esc(pl.player)}"></label>
+        <label class="f c4"><span>Specie e classe <span class="from">· campagna</span></span><input type="text" data-c="cls" value="${esc(pl.cls)}" placeholder="es. Nano · Guerriero"></label>
+        <label class="f c2"><span>Livello <span class="from">· campagna</span></span><input type="number" min="1" max="20" data-c="lvl" value="${pl.lvl}"></label>
+        <label class="f c3">Sottoclasse<input type="text" data-g="sub" value="${esc(g.sub)}"></label>
+        <label class="f c3">Background<input type="text" data-g="bg" value="${esc(g.bg)}"></label>
+        <label class="f c2"><span>CA <span class="from">· tracker</span></span><input type="number" min="0" data-p="ac" value="${m.ac}"></label>
+        <label class="f c2"><span>Bonus iniz. <span class="from">· tracker</span></span><input type="number" data-p="bonus" value="${m.bonus}"></label>
+        <label class="f c2">Velocità<input type="text" data-g="speed" value="${esc(g.speed)}"></label>
+        <label class="f c3">Sensi<input type="text" data-g="senses" value="${esc(g.senses)}" placeholder="es. Scurovisione 18 m"></label>
+        <label class="f c3">Linguaggi<input type="text" data-g="langs" value="${esc(g.langs)}"></label>
+      </div></section>
+    <section class="panel"><h2 style="margin-bottom:10px">Punti ferita e dadi vita</h2>
+      <div class="hpbox"><span class="big">${m.hp}<span class="hint">/${m.hpMax}</span></span>
+        <label class="f" style="width:110px">PF attuali<input type="number" min="0" data-p="hp" value="${m.hp}"></label>
+        <label class="f" style="width:110px">PF max<input type="number" min="1" data-p="hpMax" value="${m.hpMax}"></label></div>
+      <div class="group" style="margin-top:12px"><span class="label">Dadi vita</span><span class="num">${hdLeft}/${hd}</span>
+        <button class="btn small" data-act="hd" ${hdLeft?"":"disabled"}>Spendi un dado vita</button><span class="hint">Il risultato lo tira il giocatore: aggiungilo ai PF attuali.</span></div></section>
+    <section class="panel"><div class="group" style="justify-content:space-between;margin-bottom:10px"><h2>Caratteristiche e TS</h2><span class="hint">Bonus di competenza ${sg(pb)}</span></div>
+      <div class="abil">${AB.map(([k,l])=>{const md=mod(g.ab[k]),sv=md+(g.saves.includes(k)?pb:0);return `<div class="ab"><span class="k">${l}</span>
+        <input type="number" min="1" max="30" data-ab="${k}" value="${g.ab[k]}" aria-label="${l}"><span class="m">${sg(md)}</span>
+        <label><input type="checkbox" data-sv="${k}"${g.saves.includes(k)?" checked":""}> TS ${sg(sv)}</label></div>`}).join("")}</div>
+      <div class="passive" style="margin-top:12px">${PASS.map(([k,l])=>`<div class="pv"><span class="label">${l}</span><span class="v">${passive(g,k,pl.lvl)}</span>
+        <select data-prof="${k}" aria-label="Competenza per ${l}">${[["0","Nessuna competenza"],["1","Competenza"],["2","Maestria"]].map(([v,t])=>`<option value="${v}"${String(g.prof[k]||0)===v?" selected":""}>${t}</option>`).join("")}</select></div>`).join("")}</div>
+    </section>
+  </div>
+  <div class="col">
+    <section class="panel"><h2 style="margin-bottom:10px">Slot incantesimo</h2>
+      <div class="slots">${g.slots.map((s,i)=>i>=shownSlots(g)?"":`<div class="slot"><span class="label">${i+1}° liv.</span>
+        <input type="number" min="0" max="9" data-slot="${i}" value="${s.max}" aria-label="Slot di ${i+1}° livello">
+        <div class="pips">${Array.from({length:s.max},(_,j)=>`<button class="pip${j<s.used?" used":""}" data-sp="${i}" data-j="${j}" aria-label="Slot ${j+1} di ${i+1}° livello ${j<s.used?"usato":"libero"}"></button>`).join("")}</div></div>`).join("")}</div>
+      ${shownSlots(g)<9?`<button class="btn small ghost" data-act="allslots" style="margin-top:8px">Mostra fino al 9° livello</button>`:""}
+      <p class="hint" style="margin-bottom:0">Pieno = slot libero. Tocca per segnarlo usato. Gli slot del patto del warlock vanno tra le risorse, perché tornano con un riposo breve.</p></section>
+    <section class="panel"><div class="group" style="justify-content:space-between;margin-bottom:10px"><h2>Risorse di classe</h2><button class="btn small" data-act="addres">+ Risorsa</button></div>
+      <div class="slots">${g.res.map((r,i)=>`<div class="res">
+        <input type="text" data-res="${i}" data-f="n" value="${esc(r.n)}" placeholder="es. Furia, Ki" aria-label="Nome risorsa">
+        <input type="number" min="0" max="20" data-res="${i}" data-f="max" value="${r.max}" aria-label="Usi massimi">
+        <div class="pips">${Array.from({length:r.max},(_,j)=>`<button class="pip${j<r.used?" used":""}" data-rp="${i}" data-j="${j}" aria-label="Uso ${j+1}"></button>`).join("")}</div>
+        <select data-res="${i}" data-f="r" aria-label="Si ricarica con">${RECH.map(([v,t])=>`<option value="${v}"${v===r.r?" selected":""}>${t}</option>`).join("")}</select>
+        <button class="btn small ghost danger" data-delres="${i}" aria-label="Rimuovi risorsa">✕</button></div>`).join("")||`<p class="hint" style="margin:0">Nessuna risorsa. Aggiungi ad esempio Furia, Incanalare Divinità o Ispirazione bardica.</p>`}</div></section>
+    <section class="panel"><h2 style="margin-bottom:10px">Note del master</h2><div class="fields">
+      <label class="f c6">Agganci e obiettivi<textarea data-g="hook" placeholder="Legami con le trame, cosa vuole il personaggio">${esc(g.hook)}</textarea></label>
+      <label class="f c6">Segreti (solo per te)<textarea data-g="secret">${esc(g.secret)}</textarea></label>
+      <label class="f c3">Debiti e alleati<textarea data-g="debts">${esc(g.debts)}</textarea></label>
+      <label class="f c3">Oggetti in sintonia (max 3)<textarea data-g="attune" placeholder="Uno per riga">${esc(g.attune)}</textarea></label>
+    </div></section>
+    <div class="group"><button class="btn ghost danger" data-act="del">${confirmDel?"Conferma: togli dal gruppo":"Togli dal gruppo"}</button></div>
+  </div></div>`;
+}
+function render(){
+  const ok=load();
+  const note=document.getElementById("note");
+  if(!ok){note.innerHTML=`<div class="empty">Nessuna campagna salvata. Apri prima il modulo Campagna: il gruppo dei personaggi nasce lì.${window.parent!==window&&parent.dmproGo?` <button class="btn small" id="goCamp">Apri la Campagna</button>`:""}</div>`;document.getElementById("cards").innerHTML="";document.getElementById("sheet").innerHTML="";return}
+  const c=camp();
+  if(sel&&!c.players.some(p=>p.id===sel)) sel=null;
+  if(!sel&&c.players[0]) sel=c.players[0].id;
+  note.innerHTML=`<p class="hint" style="margin:14px 0 0">Gruppo della campagna “${esc(c.name)}”${c.sample?" (esempio inventato)":""}.</p>`;
+  cards(); sheet();
+}
+function rerender(){const y=scrollY;render();scrollTo(0,y)}
+const cards_el=document.getElementById("cards"), sheet_el=document.getElementById("sheet");
+const cur=()=>{const c=camp();const pl=c.players.find(p=>p.id===sel);return pl?{pl,g:G.byPid[pl.id],m:partyOf(pl)}:null};
+
+/* ===== eventi ===== */
+document.addEventListener("click",e=>{
+  const t=e.target.closest("button"); if(!t) return;
+  if(t.id==="goCamp"){parent.dmproGo("campagna");return}
+  if(t.dataset.pid){sel=t.dataset.pid;confirmDel=false;rerender();if(matchMedia("(max-width:900px)").matches)sheet_el.scrollIntoView({behavior:"smooth"});return}
+  if(t.id==="addPc"){if(!load())return;const c=camp();const pl={id:uid(),player:"",pc:"Nuovo PG",cls:"",lvl:c.level||1};c.players.push(pl);sel=pl.id;G.byPid[pl.id]=blankPg();partyOf(pl);saveAll();rerender();sheet_el.querySelector('[data-c="pc"]')?.select();return}
+  if(t.id==="shortAll"||t.id==="longAll"){if(!load())return;const long=t.id==="longAll";const c=camp();
+    for(const pl of c.players){const g=G.byPid[pl.id],m=partyOf(pl);
+      g.res.forEach(r=>{if(r.r==="breve"||long)r.used=0;else if(r.r==="uno")r.used=Math.max(0,r.used-1)});
+      if(long){g.slots.forEach(s=>s.used=0);m.hp=m.hpMax;g.hdUsed=0}}
+    saveAll();rerender();toast(long?"Riposo lungo: PF, dadi vita, slot e risorse ripristinati":"Riposo breve: risorse ricaricate. I dadi vita si spendono dalla scheda di ogni PG");return}
+  const x=cur(); if(!x) return; const {pl,g,m}=x;
+  if(t.dataset.act==="allslots"){allSlots=true;rerender();return}
+  if(t.dataset.act==="insp"){g.insp=!g.insp;saveAll();rerender();return}
+  if(t.dataset.act==="hd"){g.hdUsed=Math.min(pl.lvl,(g.hdUsed||0)+1);saveAll();rerender();return}
+  if(t.dataset.act==="addres"){g.res.push({id:uid(),n:"",max:1,used:0,r:"lungo"});saveAll();rerender();const a=sheet_el.querySelectorAll('[data-f="n"]');a[a.length-1]?.focus();return}
+  if(t.dataset.delres!=null){g.res.splice(+t.dataset.delres,1);saveAll();rerender();return}
+  if(t.dataset.sp!=null){const s=g.slots[+t.dataset.sp],j=+t.dataset.j;s.used=j<s.used?j:j+1;saveAll();rerender();return}
+  if(t.dataset.rp!=null){const r=g.res[+t.dataset.rp],j=+t.dataset.j;r.used=j<r.used?j:j+1;saveAll();rerender();return}
+  if(t.dataset.act==="del"){if(!confirmDel){confirmDel=true;rerender();return}
+    const c=camp();c.players=c.players.filter(p=>p.id!==pl.id);delete G.byPid[pl.id];P.list=P.list.filter(q=>q.campPid!==pl.id);confirmDel=false;sel=null;saveAll();rerender();toast(`${pl.pc||"PG"} tolto dal gruppo`)}
+});
+sheet_el.addEventListener("change",e=>{
+  const t=e.target, x=cur(); if(!x) return; const {pl,g,m}=x; const n=parseInt(t.value,10);
+  if(t.dataset.c){pl[t.dataset.c]=t.dataset.c==="lvl"?Math.min(20,Math.max(1,n||1)):t.value; if(t.dataset.c==="lvl")g.hdUsed=Math.min(g.hdUsed||0,pl.lvl); partyOf(pl)}
+  else if(t.dataset.g){g[t.dataset.g]=t.value}
+  else if(t.dataset.p){if(!isNaN(n)){m[t.dataset.p]=t.dataset.p==="hpMax"?Math.max(1,n):Math.max(t.dataset.p==="bonus"?-10:0,n)} if(m.hp>m.hpMax)m.hp=m.hpMax}
+  else if(t.dataset.ab){g.ab[t.dataset.ab]=Math.min(30,Math.max(1,n||10))}
+  else if(t.dataset.sv){const k=t.dataset.sv;g.saves=t.checked?[...new Set([...g.saves,k])]:g.saves.filter(s=>s!==k)}
+  else if(t.dataset.prof){g.prof[t.dataset.prof]=+t.value}
+  else if(t.dataset.slot!=null){const s=g.slots[+t.dataset.slot];s.max=Math.min(9,Math.max(0,n||0));s.used=Math.min(s.used,s.max)}
+  else if(t.dataset.res!=null){const r=g.res[+t.dataset.res];if(t.dataset.f==="max"){r.max=Math.min(20,Math.max(0,n||0));r.used=Math.min(r.used,r.max)}else r[t.dataset.f]=t.value}
+  else return;
+  g.sample=false; saveAll(); rerender();
+});
+render();
 </script>
 
 </template>
@@ -1981,7 +2310,7 @@ load(); render();
 </template>
 
 <script>
-const MODS=["campagna","combattimento","png-mostri","note-trame"];
+const MODS=["campagna","personaggi","combattimento","png-mostri","note-trame"];
 const RESET=':root{color-scheme:light;box-sizing:border-box}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}';
 const frame=document.getElementById("frame");
 let current=null, nextSub=null;

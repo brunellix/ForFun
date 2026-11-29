@@ -50,6 +50,7 @@ dialog textarea{width:100%;min-height:220px;font:12px ui-monospace,Menlo,monospa
   <div class="brand">Dungeon Master Pro<small>Regole 2024 · lato master</small></div>
   <nav class="mods" id="mods" aria-label="Moduli">
     <a href="#campagna" data-m="campagna">Campagna</a>
+    <a href="#personaggi" data-m="personaggi">Personaggi</a>
     <a href="#combattimento" data-m="combattimento">Combattimento</a>
     <a href="#png-mostri" data-m="png-mostri">PNG e mostri</a>
     <a href="#note-trame" data-m="note-trame">Note e trame</a>
@@ -60,7 +61,7 @@ dialog textarea{width:100%;min-height:220px;font:12px ui-monospace,Menlo,monospa
 
 <dialog id="dlg">
   <div class="row" style="justify-content:space-between;margin-top:0"><h2>Backup completo</h2><button class="btn" id="dlgClose">Chiudi</button></div>
-  <p class="hint">Contiene tutti i moduli: campagne, sessioni, gruppo, combattimento, PNG, mostri, note e trame. Copia il testo e salvalo in un file. Per ripristinare, incolla un backup o scegli il file e premi “Importa”: sostituisce tutti i dati attuali.</p>
+  <p class="hint">Contiene tutti i moduli: campagne, sessioni, personaggi, combattimento, PNG, mostri, note e trame. Copia il testo e salvalo in un file. Per ripristinare, incolla un backup o scegli il file e premi “Importa”: sostituisce tutti i dati attuali.</p>
   <textarea id="bkText" aria-label="Dati di backup"></textarea>
   <div class="row">
     <button class="btn" id="copyBtn">Copia</button>
@@ -74,7 +75,7 @@ dialog textarea{width:100%;min-height:220px;font:12px ui-monospace,Menlo,monospa
 <!--TEMPLATES-->
 
 <script>
-const MODS=["campagna","combattimento","png-mostri","note-trame"];
+const MODS=["campagna","personaggi","combattimento","png-mostri","note-trame"];
 const RESET=':root{color-scheme:light;box-sizing:border-box}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}';
 const frame=document.getElementById("frame");
 let current=null, nextSub=null;
