@@ -101,11 +101,12 @@ c=rd('campagna/campagna.html')
 c=rep(c,'''${fs("s.status","Stato",''','''${fs("s.status","Stato",''')
 c=rep(c,'''${ft("s.encounters","Incontri",s.encounters,"c3","Mostri e difficoltà (dal costruttore del tracker)")}''','''${ft("s.encounters","Incontri",s.encounters,"c3","Mostri e difficoltà (dal costruttore di incontri)")}''')
 open(R+'app/moduli/campagna.html','w').write(c)
+open(R+'app/moduli/personaggi.html','w').write(rd('personaggi/personaggi.html'))
 n=rd('note-trame/note-trame.html')
 open(R+'app/moduli/note-trame.html','w').write(n)
 
 # ---------- guscio ----------
-mods=[("campagna","Campagna","campagna.html"),("combattimento","Combattimento","tracker.html"),("png-mostri","PNG e mostri","png-mostri.html"),("note-trame","Note e trame","note-trame.html")]
+mods=[("campagna","Campagna","campagna.html"),("personaggi","Personaggi","personaggi.html"),("combattimento","Combattimento","tracker.html"),("png-mostri","PNG e mostri","png-mostri.html"),("note-trame","Note e trame","note-trame.html")]
 shell=open(R+'app/shell.html',encoding='utf8').read()
 tpls="\n".join(f'<template id="m-{k}">\n{open(R+"app/moduli/"+f,encoding="utf8").read()}\n</template>' for k,_,f in mods)
 shell=shell.replace('<!--TEMPLATES-->',tpls)
